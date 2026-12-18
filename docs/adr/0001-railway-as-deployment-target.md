@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The two-environment topology is amended by
+[ADR 0004](0004-single-public-demo-environment.md).
 
 ## Context
 

@@ -26,10 +26,12 @@ Scoring changes must document old/new outputs for frozen signal fixtures and upd
 
 Two long-lived branches, per proposal decision D5:
 
-- `dev` deploys to the Railway staging environment.
-- `main` deploys to the Railway production environment.
+- `dev` is the integration branch; it is not deployed.
+- `main` deploys to the public demo (Railway environment `staging`, see
+  [ADR 0004](docs/adr/0004-single-public-demo-environment.md)).
 
-Feature and fix branches target `dev`; `dev` is promoted to `main` only after staging verification.
+Feature and fix branches target `dev`; `dev` is promoted to `main` only after local verification
+(Docker Compose and the test suites).
 Only `dev` may be merged into `main` — enforced by the `Check Source Branch` job in
 [`.github/workflows/pr-validation.yml`](.github/workflows/pr-validation.yml). Branch protection
 rules for both branches are defined in
