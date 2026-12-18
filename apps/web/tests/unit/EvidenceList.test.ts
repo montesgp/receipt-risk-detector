@@ -82,7 +82,7 @@ describe('EvidenceList', () => {
   });
 
   it('renders a VISUAL_ANOMALY_DETECTED finding as an outlier, never as an AI-generated claim', () => {
-    renderList([
+    const visualAnomaly = () =>
       signal({
         code: 'VISUAL_ANOMALY_DETECTED',
         category: 'visual',
@@ -92,12 +92,19 @@ describe('EvidenceList', () => {
           "This receipt's visual appearance is an outlier relative to the bundled set of known-legitimate receipt renders.",
         evidence: { cosine_distance: '0.52', threshold: '0.45' },
         score_contribution: 14
-      })
-    ]);
+      });
 
-    const text = document.body.textContent ?? '';
-    expect(text).toMatch(/outlier/i);
-    expect(text).not.toMatch(/AI-generated/i);
-    expect(text).not.toMatch(/\bfake\b/i);
+    renderList([visualAnomaly()], 'en');
+    const english = document.body.textContent ?? '';
+    expect(english).toMatch(/outlier/i);
+    expect(english).not.toMatch(/AI-generated/i);
+    expect(english).not.toMatch(/\bfake\b/i);
+    cleanup();
+
+    renderList([visualAnomaly()], 'es');
+    const spanish = document.body.textContent ?? '';
+    expect(spanish).toMatch(/se aparta/i);
+    expect(spanish).not.toMatch(/\bIA\b|generad/i);
+    expect(spanish).not.toMatch(/\bfals[oa]\b/i);
   });
 });

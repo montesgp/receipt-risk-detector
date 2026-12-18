@@ -121,6 +121,12 @@ extracted in MVP 1. `is_checksum_valid` is part of the model but is not
 currently populated by any analyzer; clients MUST treat it as optional and
 never assume its presence alongside a masked identifier.
 
+`signals[].description` is plain English and the API is locale-free. Clients
+that show another language translate by `signals[].code` and read dynamic
+values from `signals[].evidence` (for example `field`, `analyzer`); the web
+client does this and keeps `description` as the fallback for codes it does not
+know yet.
+
 ## 4. Enumerations
 
 ```text
