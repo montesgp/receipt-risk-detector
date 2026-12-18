@@ -12,10 +12,41 @@
 
 | Environment | Branch | Host |
 |-------------|--------|------|
-| staging | `dev` | Railway staging |
-| production | `main` | Railway production |
+| staging (public demo) | `main` | Railway project `receipt-risk-detector` |
 
-Rationale: [ADR 0001](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0001-railway-as-deployment-target.md).
+Public link: <https://montesgp.github.io/receipt-risk-detector/>, a redirect served from the
+`gh-pages` branch. When the demo's Railway domain changes, update the URL in that branch's
+`index.html`; shared links keep working.
+
+`dev` is not deployed. Rationale:
+[ADR 0001](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0001-railway-as-deployment-target.md)
+and [ADR 0004](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0004-single-public-demo-environment.md).
+
+### Railway service settings
+
+Railway ignores `apps/*/railway.json` for services created after its Config as Code cutoff
+(2026-12-01), so these settings live on each service instance. Root Directory stays empty: both
+Dockerfiles expect the repository root as build context.
+
+| Setting | `api` | `web` |
+|---------|-------|-------|
+| Source | `montesgp/receipt-risk-detector`, branch `main` | same |
+| Dockerfile path | `apps/api/Dockerfile` | `apps/web/Dockerfile` |
+| Watch paths | `apps/api/**` | `apps/web/**` |
+| Healthcheck | `/health`, 180 s (models load at startup) | `/`, 60 s |
+| Restart policy | on failure, 3 retries | on failure, 3 retries |
+| Public domain | Railway domain, port 8000 | Railway domain, port 3000 |
+
+| Service | Variable | Value |
+|---------|----------|-------|
+| `api` | `PORT` | `8000` (the image listens on 8000) |
+| `api` | `RECEIPT_RISK_CORS_ALLOWED_ORIGINS` | `https://${{web.RAILWAY_PUBLIC_DOMAIN}}` |
+| `api` | `RATE_LIMIT_TRUST_FORWARDED_FOR` | `true` (the Railway edge is the only path to the API) |
+| `web` | `PORT` | `3000` |
+| `web` | `PUBLIC_API_BASE_URL` | `https://${{api.RAILWAY_PUBLIC_DOMAIN}}` (build argument, baked into the bundle) |
+
+No value is secret. Changing a domain requires a `web` rebuild, because the API URL is compiled
+into the static bundle.
 
 ## Local environment
 
@@ -35,8 +66,11 @@ These steps are manual and are not automated by CI:
 1. **Labels** — `.github/labels.sh montesgp/receipt-risk-detector` (needs `gh` with admin scope
    and `jq`). Re-runnable; reconciles drift from `.github/labels.json`.
 2. **Branch protection** — apply the `dev` and `main` payloads from the change design.
-3. **Railway** — create the project, connect the repo, create `staging` and `production`
-   environments watching `dev` and `main`, and set per-environment variables.
+3. **Railway** — create the project with one `staging` environment, create the `api` and `web`
+   services empty, apply the [service settings](#railway-service-settings), generate both
+   domains, then connect the repository so the first build uses the Dockerfiles. The Railway
+   GitHub app must have access to `montesgp/receipt-risk-detector`: without it Railway builds the
+   public repository once but keeps no branch trigger, so pushes to `main` do not deploy.
 4. **Wiki** — clone `receipt-risk-detector.wiki.git` and push the pages from `docs/wiki/`.
 
 ## Leak response
