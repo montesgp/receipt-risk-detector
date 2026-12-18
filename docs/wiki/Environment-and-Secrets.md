@@ -14,6 +14,10 @@
 |-------------|--------|------|
 | staging (public demo) | `main` | Railway project `receipt-risk-detector` |
 
+Public link: <https://montesgp.github.io/receipt-risk-detector/>, a redirect served from the
+`gh-pages` branch. When the demo's Railway domain changes, update the URL in that branch's
+`index.html`; shared links keep working.
+
 `dev` is not deployed. Rationale:
 [ADR 0001](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0001-railway-as-deployment-target.md)
 and [ADR 0004](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0004-single-public-demo-environment.md).
