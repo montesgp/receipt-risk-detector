@@ -47,11 +47,25 @@ export function severityKey(code: string): string | undefined {
 }
 
 /**
- * Signal codes are open-ended — the server can add new ones without a
- * client release, so there is no catalogue for arbitrary codes. Callers
- * that want a canned title for a curated subset pass their own `known` map;
- * anything else should keep using the server's `description` field.
+ * Every code the server emits today (apps/api `SignalCode`). Signal codes are
+ * open-ended — the server can add new ones without a client release — so a
+ * code missing here has no key and keeps using the server's `description`.
  */
-export function signalKey(code: string, known: Readonly<Record<string, string>> = {}): string | undefined {
+export const SIGNAL_KEYS: Readonly<Record<string, string>> = {
+  METADATA_EDITOR_SOFTWARE: 'evidence.signal.METADATA_EDITOR_SOFTWARE',
+  METADATA_AI_GENERATED_CLAIM: 'evidence.signal.METADATA_AI_GENERATED_CLAIM',
+  VALID_AI_GENERATED_CLAIM: 'evidence.signal.VALID_AI_GENERATED_CLAIM',
+  AI_GENERATED_CLAIM_UNTRUSTED_SIGNER: 'evidence.signal.AI_GENERATED_CLAIM_UNTRUSTED_SIGNER',
+  PROVENANCE_VALIDATION_FAILED: 'evidence.signal.PROVENANCE_VALIDATION_FAILED',
+  INVALID_CBU_CHECK_DIGIT: 'evidence.signal.INVALID_CBU_CHECK_DIGIT',
+  INVALID_CUIT_CHECK_DIGIT: 'evidence.signal.INVALID_CUIT_CHECK_DIGIT',
+  AMOUNT_DATE_CONTRADICTION: 'evidence.signal.AMOUNT_DATE_CONTRADICTION',
+  DATE_OUT_OF_BOUNDS: 'evidence.signal.DATE_OUT_OF_BOUNDS',
+  CORE_FIELD_EXTRACTION_FAILED: 'evidence.signal.CORE_FIELD_EXTRACTION_FAILED',
+  ANALYZER_UNAVAILABLE: 'evidence.signal.ANALYZER_UNAVAILABLE',
+  VISUAL_ANOMALY_DETECTED: 'evidence.signal.VISUAL_ANOMALY_DETECTED'
+};
+
+export function signalKey(code: string, known: Readonly<Record<string, string>> = SIGNAL_KEYS): string | undefined {
   return known[code];
 }
