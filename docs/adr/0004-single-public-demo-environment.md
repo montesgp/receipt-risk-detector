@@ -24,6 +24,9 @@ expected to move to its own workspace later.
 - The project is self-contained: no variable, volume, domain or network reference points to
   another project. Cross-service URLs use Railway references
   (`${{api.RAILWAY_PUBLIC_DOMAIN}}`, `${{web.RAILWAY_PUBLIC_DOMAIN}}`) instead of literal hosts.
+- The published link is <https://montesgp.github.io/receipt-risk-detector/>, never a Railway
+  domain. It is a GitHub Pages redirect served from the `gh-pages` branch, whose `index.html` holds
+  the only copy of the demo URL, so links already shared on social media survive a move.
 - Service settings are recorded in [Environment and Secrets](../wiki/Environment-and-Secrets.md)
   because Railway no longer applies `railway.json` to services created after its Config as Code
   cutoff (2026-12-01).
@@ -31,7 +34,8 @@ expected to move to its own workspace later.
 ## Consequences
 
 - Moving the demo to another workspace is a whole-project transfer; nothing outside the project
-  has to be rewired. Rebuilding it from scratch follows the documented service settings.
+  has to be rewired. Rebuilding it from scratch follows the documented service settings. If the
+  Railway domain changes, only the `gh-pages` redirect is updated.
 - `main` is what the public sees. Changes are verified locally (Docker Compose and the test
   suites) before `dev` is promoted to `main`; there is no hosted pre-release environment.
 - A `production` environment can be added later from `staging` without changing application code.

@@ -6,6 +6,9 @@
 
 Open-source engine for analyzing images of Argentine transfer receipts and returning an explainable fraud-risk assessment.
 
+**Live demo:** <https://montesgp.github.io/receipt-risk-detector/> (public demo environment; no
+availability or data guarantees, see [ADR 0004](docs/adr/0004-single-public-demo-environment.md)).
+
 The system does **not** certify that a transfer exists and does **not** issue an absolute `REAL` or `FAKE` verdict. It inspects the submitted artifact, extracts financial data, collects technical evidence and returns a reproducible risk score that helps a beneficiary perform manual reconciliation.
 
 ## Product principle
