@@ -338,6 +338,12 @@ Request requirements, for any client:
 - Parameter name: `file`.
 - Response: JSON.
 - Client timeout: greater than the documented API analysis timeout.
+- Cold start: the public demo deployment sleeps when idle
+  ([ADR 0005](adr/0005-serverless-sleep-for-the-public-demo.md)). The first request after a quiet
+  period can fail at the hosting edge (connection error, or `502`/`503` without a `ProblemDetails`
+  body) while the API starts and loads its models. Poll `GET /health` until it returns `200`, then
+  resubmit. Analysis is stateless, so one resubmission is safe. Self-hosted deployments that do not
+  sleep never show this.
 
 Bots should communicate the classification, score, strongest signals and the need for bank reconciliation. They must not tell the user that the transfer is definitively real or fake.
 
