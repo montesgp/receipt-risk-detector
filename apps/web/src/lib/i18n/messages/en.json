@@ -123,6 +123,7 @@
   "docsPage.stack.repoLink": "View repository on GitHub",
 
   "processing.label": "Analyzing the receipt…",
+  "processing.waking": "Waking up the analysis service. The first analysis after a quiet period can take up to a minute.",
 
   "errors.network": "We couldn't reach the service. Please try again.",
   "errors.timeout": "The analysis didn't finish in time. You can retry.",

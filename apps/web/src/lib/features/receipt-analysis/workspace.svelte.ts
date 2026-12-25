@@ -5,7 +5,7 @@
  * "Workspace state machine" table for the exact transition contract.
  */
 
-import { analyzeReceipt, validateFileForUpload } from '../../api/client';
+import { analyzeReceipt, validateFileForUpload, type AnalyzeOptions } from '../../api/client';
 import type { AnalyzeFailure } from '../../api/errors';
 import type { AnalyzeResponse } from '../../api/types';
 
@@ -23,8 +23,16 @@ export class AnalysisWorkspace {
   file = $state<File | null>(null);
   result = $state<AnalyzeResponse | null>(null);
   error = $state<WorkspaceErrorVariant | null>(null);
+  /** True while an upload waits for the sleeping demo API to wake up. */
+  waking = $state(false);
 
   canAnalyze = $derived(this.status === 'selected' && this.file !== null);
+
+  private readonly wakeOptions: Pick<AnalyzeOptions, 'wakeTimeoutMs' | 'wakePollIntervalMs'>;
+
+  constructor(wakeOptions: Pick<AnalyzeOptions, 'wakeTimeoutMs' | 'wakePollIntervalMs'> = {}) {
+    this.wakeOptions = wakeOptions;
+  }
 
   /**
    * File selection and validation: an invalid file never reaches
@@ -58,7 +66,17 @@ export class AnalysisWorkspace {
     this.status = 'uploading';
     this.error = null;
 
-    const outcome = await analyzeReceipt(file);
+    let outcome;
+    try {
+      outcome = await analyzeReceipt(file, {
+        ...this.wakeOptions,
+        onWaking: () => {
+          this.waking = true;
+        }
+      });
+    } finally {
+      this.waking = false;
+    }
 
     if (outcome.ok) {
       this.result = outcome.data;

@@ -100,6 +100,26 @@ The client MUST render connectivity failures as a distinct state, never as an an
 - WHEN the client handles the failure
 - THEN it renders a distinct "service unavailable" state — never the result state, never implying any classification, risk score, or evidence exists — and offers retry with the file preserved
 
+### Requirement: Sleeping API wake-up
+The public demo API sleeps when idle (docs/adr/0005-serverless-sleep-for-the-public-demo.md). The client MUST tell a sleeping API apart from an unreachable one and MUST wait for it to wake instead of showing a connectivity failure.
+
+#### Scenario: A sleeping API is woken and the receipt is analyzed
+- GIVEN the analysis request fails with a network error, or with a `502`/`503` response that carries no `ProblemDetails` body
+- AND an opaque (`no-cors`) request to `GET /health` receives any HTTP response
+- WHEN the client handles the failure
+- THEN it shows the processing state with a note that the service is waking up, polls `GET /health` until it answers `200` or 120 seconds pass, and resubmits the same file exactly once after `200`
+
+#### Scenario: An unreachable API still shows the connectivity state at once
+- GIVEN the analysis request fails with a network error
+- AND the opaque `GET /health` request also fails
+- WHEN the client handles the failure
+- THEN it renders the connectivity state from "Network failure shows a connectivity state, not a result" without waiting
+
+#### Scenario: An API that never wakes ends in the connectivity state
+- GIVEN the client is waiting for a sleeping API
+- WHEN `GET /health` has not answered `200` within 120 seconds
+- THEN it renders the connectivity state with the file preserved and does not resubmit
+
 ### Requirement: Rate-limit (429) handling
 The client MUST handle `429 RATE_LIMITED` responses per the documented `Retry-After` contract (docs/API.md §5b) without discarding the user's work.
 
