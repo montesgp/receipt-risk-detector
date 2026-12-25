@@ -7,9 +7,9 @@ import en from '../../src/lib/i18n/messages/en.json';
 
 afterEach(() => cleanup());
 
-function renderStages(locale: 'es' | 'en' = 'es') {
+function renderStages(locale: 'es' | 'en' = 'es', props: { waking?: boolean } = {}) {
   const i18n = new I18n(locale);
-  render(ProcessingStages, { context: new Map([[I18N_CONTEXT_KEY, i18n]]) });
+  render(ProcessingStages, { props, context: new Map([[I18N_CONTEXT_KEY, i18n]]) });
   return i18n;
 }
 
@@ -37,5 +37,18 @@ describe('ProcessingStages', () => {
     renderStages('en');
 
     expect(screen.getByText(en['processing.label'])).toBeTruthy();
+  });
+
+  it('announces that the sleeping service is waking up', () => {
+    renderStages('es', { waking: true });
+
+    expect(screen.getByRole('status').textContent).toContain(es['processing.waking']);
+    expect(screen.getByText(es['processing.label'])).toBeTruthy();
+  });
+
+  it('does not mention waking up during a normal analysis', () => {
+    renderStages('en');
+
+    expect(screen.queryByText(en['processing.waking'])).toBeNull();
   });
 });

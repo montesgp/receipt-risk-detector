@@ -39,6 +39,39 @@ test.describe('upload to result', () => {
     ).toHaveCount(0);
   });
 
+  test('a sleeping API is woken up and the receipt is analyzed once it answers', async ({ page }) => {
+    let analyzeCalls = 0;
+    await page.route(ANALYZE_URL, async (route) => {
+      analyzeCalls += 1;
+      if (analyzeCalls === 1) {
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill({ status: 200, json: MOCK_ANALYZE_RESPONSE });
+    });
+    let healthCalls = 0;
+    await page.route('**/health', async (route) => {
+      healthCalls += 1;
+      // Probe answers at once; the first real poll is still waking up.
+      if (healthCalls === 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill({ status: 200, json: { status: 'ok' } });
+    });
+
+    await page.goto('/');
+    await page.locator('input[type="file"]').setInputFiles(RECEIPT_FIXTURE);
+    await page.getByRole('button', { name: /analiz/i }).click();
+
+    await expect(page.getByText(/despertando el servicio de análisis/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /resultado del análisis/i })).toBeVisible({
+      timeout: 15_000
+    });
+    expect(analyzeCalls).toBe(2);
+  });
+
   test('successful upload renders the full result screen', async ({ page }) => {
     await page.route(ANALYZE_URL, async (route) => {
       await route.fulfill({ status: 200, json: MOCK_ANALYZE_RESPONSE });
@@ -93,6 +126,11 @@ test.describe('upload to result', () => {
     page
   }) => {
     await page.route(ANALYZE_URL, async (route) => {
+      await route.abort('failed');
+    });
+    // An unreachable host also fails the cold-start probe, so the client
+    // reports the failure at once instead of waiting for a sleeping API.
+    await page.route('**/health', async (route) => {
       await route.abort('failed');
     });
 
