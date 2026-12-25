@@ -35,7 +35,14 @@ Dockerfiles expect the repository root as build context.
 | Watch paths | `apps/api/**` | `apps/web/**` |
 | Healthcheck | `/health`, 180 s (models load at startup) | `/`, 60 s |
 | Restart policy | on failure, 3 retries | on failure, 3 retries |
+| Serverless (app sleeping) | on | on |
 | Public domain | Railway domain, port 8000 | Railway domain, port 3000 |
+
+Serverless keeps the idle cost near zero: each service sleeps after a few minutes without outbound
+traffic and wakes on the next request. The first analysis after a sleep waits for the API to start and
+load its models; the web client shows a "waking up" note meanwhile. Rationale:
+[ADR 0005](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0005-serverless-sleep-for-the-public-demo.md).
+A redeploy is needed after changing this setting, because it applies only to new containers.
 
 | Service | Variable | Value |
 |---------|----------|-------|

@@ -123,6 +123,7 @@
   "docsPage.stack.repoLink": "Ver repositorio en GitHub",
 
   "processing.label": "Analizando el comprobante…",
+  "processing.waking": "Despertando el servicio de análisis. El primer análisis después de un rato sin uso puede tardar hasta un minuto.",
 
   "errors.network": "No pudimos contactar el servicio. Intentá nuevamente.",
   "errors.timeout": "El análisis no terminó a tiempo. Podés reintentar.",

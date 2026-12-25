@@ -70,7 +70,7 @@
         onreplace={() => workspace.reset()}
       />
     {:else if workspace.status === 'uploading'}
-      <ProcessingStages />
+      <ProcessingStages waking={workspace.waking} />
     {:else if workspace.status === 'result' && workspace.result}
       <ResultView result={workspace.result} />
       <button type="button" class="btn-secondary self-start" onclick={() => workspace.reset()}>

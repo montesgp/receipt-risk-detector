@@ -144,3 +144,41 @@ describe('AnalysisWorkspace', () => {
     expect(workspace.error).toBeNull();
   });
 });
+
+describe('AnalysisWorkspace cold start', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the waking state while the API wakes up, then the result', async () => {
+    const body = { analysis_id: 'sha256:abc', classification: 'LOW_RISK', risk_score: 10 };
+    let releaseHealth: (value: Response) => void = () => {};
+    const analyzeResponses = [
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      () => Promise.resolve(jsonResponse(200, body))
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.endsWith('/v1/receipts/analyze')) return analyzeResponses.shift()!();
+        if (init?.mode === 'no-cors') return Promise.resolve(new Response(null, { status: 200 }));
+        return new Promise<Response>((resolve) => {
+          releaseHealth = resolve;
+        });
+      })
+    );
+
+    const workspace = new AnalysisWorkspace({ wakeTimeoutMs: 1000, wakePollIntervalMs: 1 });
+    workspace.selectFile(makeFile());
+    const pending = workspace.analyze();
+
+    await vi.waitFor(() => expect(workspace.waking).toBe(true));
+    expect(workspace.status).toBe('uploading');
+
+    releaseHealth(jsonResponse(200, { status: 'ok' }));
+    await pending;
+
+    expect(workspace.status).toBe('result');
+    expect(workspace.waking).toBe(false);
+  });
+});

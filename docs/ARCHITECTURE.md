@@ -278,7 +278,8 @@ Railway, Cloud Run, Azure Container Apps or a VM can host the containers. Hostin
 Editable source: [`docs/diagrams/deployment-railway.drawio`](diagrams/deployment-railway.drawio),
 showing the two-environment Railway topology: `dev` branch → Railway staging, `main` branch → Railway
 production (D5, `CONTRIBUTING.md` gitflow policy). The live deployment currently runs a single
-public demo environment from `main` instead (`docs/adr/0004-single-public-demo-environment.md`).
+public demo environment from `main` instead (`docs/adr/0004-single-public-demo-environment.md`). Both demo
+services sleep when idle (`docs/adr/0005-serverless-sleep-for-the-public-demo.md`).
 
 **Railway is the deployment preference, not an architecture dependency (D3/D5).** It is the concrete
 target used for the diagram above and for the gitflow policy in `CONTRIBUTING.md`, chosen for

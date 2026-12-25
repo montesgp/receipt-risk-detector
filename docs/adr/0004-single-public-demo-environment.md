@@ -4,6 +4,8 @@
 
 Accepted. Amends the environment topology of
 [ADR 0001](0001-railway-as-deployment-target.md); Railway stays the deployment target.
+The always-on cost described below is removed by
+[ADR 0005](0005-serverless-sleep-for-the-public-demo.md).
 
 ## Context
 
