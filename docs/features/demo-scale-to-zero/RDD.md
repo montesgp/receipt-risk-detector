@@ -23,9 +23,10 @@ Can the Railway demo stop billing while idle, and what does a woken service look
   An opaque `no-cors` request still resolves when the edge answers, which separates "asleep" from
   "unreachable".
 
-## Open points
+## Observed after enabling (2026-12-25)
 
-- **Unconfirmed probe.** The containers showed ICMP probes to public resolvers every 30 s. Railway
-  documents only that the healthcheck does not prevent sleep. Observing the `SLEEPING` status after
-  the redeploy is the proof.
-- **Cold start not timed yet.** Measure the cold-start time on the live demo and record it here.
+- **Both services sleep.** They redeployed at 16:37 UTC-3 and both reported `SLEEPING` by 16:42, so
+  the 30 s ICMP probes seen inside the containers do not prevent sleep.
+- **Cold start is about 21 s.** A `GET /health` to the sleeping `api` was held by the edge and
+  answered `200` after 21 s. That covers container start plus model load, with no `502`. The client's
+  120 s wait leaves a wide margin.
