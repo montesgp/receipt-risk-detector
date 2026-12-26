@@ -30,7 +30,7 @@ Dockerfiles expect the repository root as build context.
 
 | Setting | `api` | `web` |
 |---------|-------|-------|
-| Source | `montesgp/receipt-risk-detector`, branch `main` | same |
+| Deploy | GitHub Actions `railway up` from `main` (no Railway GitHub trigger) | same |
 | Dockerfile path | `apps/api/Dockerfile` | `apps/web/Dockerfile` |
 | Watch paths | `apps/api/**` | `apps/web/**` |
 | Healthcheck | `/health`, 180 s (models load at startup) | `/`, 60 s |
@@ -62,9 +62,18 @@ Copy `.env.example` to `.env` when it exists. `.env` is git-ignored. Do not add 
 
 ## GitHub repository secrets
 
-None are required today. Deployment runs through Railway's native GitHub integration, so no
-`RAILWAY_TOKEN` lives in GitHub Actions. If a deploy workflow is ever added, its token belongs in
-a GitHub **Environment** secret with required reviewers, not a plain repository secret.
+| Environment | Secret | Value |
+|-------------|--------|-------|
+| `railway-staging` | `RAILWAY_TOKEN` | Railway **project token** for project `receipt-risk-detector`, environment `staging` |
+
+The deploy workflow (`.github/workflows/deploy-railway.yml`) is the only consumer. The secret lives in
+the GitHub Environment `railway-staging`, whose deployment branch policy admits only `main`, so
+workflows on other branches cannot read it. The environment has no required reviewers on purpose:
+a merge to `main` is the approval, and the demo deploys without a second click.
+
+To rotate the token: create a new project token in Railway (project settings, Tokens, environment
+`staging`), run `gh secret set RAILWAY_TOKEN --env railway-staging --repo montesgp/receipt-risk-detector`
+and paste it, then delete the old token in Railway.
 
 ## One-time maintainer bootstrap
 

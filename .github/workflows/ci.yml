@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a main run: it may be deploying the demo.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   api:
@@ -148,3 +149,44 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
+
+  # Public demo deploy (docs/adr/0006-deploy-the-demo-from-github-actions.md):
+  # only on a push to main, only after every CI job passed, and only for the
+  # services whose files changed in the push.
+  deploy-plan:
+    name: Plan demo deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [api, web, web-e2e]
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.plan.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select changed services
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BEFORE" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            # New branch, force push or unknown base: deploy everything.
+            services="api web"
+          else
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            services=""
+            if grep -q '^apps/api/' <<<"$changed"; then services="api"; fi
+            if grep -q '^apps/web/' <<<"$changed"; then services="${services:+$services }web"; fi
+          fi
+          echo "Services to deploy: ${services:-none}"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy demo
+    needs: deploy-plan
+    if: needs.deploy-plan.outputs.services != ''
+    uses: ./.github/workflows/deploy-railway.yml
+    with:
+      services: ${{ needs.deploy-plan.outputs.services }}
+    secrets: inherit
