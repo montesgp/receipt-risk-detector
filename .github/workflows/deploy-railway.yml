@@ -1,0 +1,95 @@
+# Deploys the public demo (Railway project receipt-risk-detector, environment
+# `staging`) with a Railway project token. Railway's own GitHub integration is
+# not used: the Railway workspace has no member whose GitHub identity can see
+# this repository (docs/adr/0006-deploy-the-demo-from-github-actions.md).
+#
+# Called by ci.yml after every CI job passed on a push to `main`, with only the
+# services whose files changed. Can also be run by hand from the Actions tab,
+# always against `main`.
+name: Deploy demo (Railway)
+
+on:
+  workflow_call:
+    inputs:
+      services:
+        description: 'Space-separated Railway services to deploy: "api", "web" or "api web".'
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      services:
+        description: Railway services to deploy
+        type: choice
+        options: ['api web', 'api', 'web']
+        default: 'api web'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Railway staging
+    runs-on: ubuntu-latest
+    # The environment holds RAILWAY_TOKEN and only admits the `main` branch.
+    environment: railway-staging
+    concurrency:
+      group: railway-staging-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Refuse refs other than main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::The demo deploys only from main (got ${GITHUB_REF})."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Railway CLI
+        run: npm install --global @railway/cli@5.91.2
+
+      - name: Deploy services
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICES: ${{ inputs.services }}
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::error::RAILWAY_TOKEN is not set in the railway-staging environment (docs/wiki/Environment-and-Secrets.md)."
+            exit 1
+          fi
+          for service in $SERVICES; do
+            case "$service" in
+              api|web) ;;
+              *) echo "::error::Unknown service '$service'; expected api or web."; exit 1 ;;
+            esac
+            message="main ${GITHUB_SHA::7} via GitHub Actions run ${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
+            echo "::group::Deploy $service"
+            # Uploads the checked-out repository; the service's Dockerfile path
+            # and healthcheck come from its Railway settings. --ci streams the
+            # build logs and fails on a build error, but returns before the
+            # deployment is healthy, so the loop below waits for the outcome.
+            railway up --service "$service" --environment staging --ci --message "$message"
+            echo "::endgroup::"
+
+            status=""
+            for _ in $(seq 1 60); do
+              status=$(railway deployment list --service "$service" --environment staging --limit 10 --json \
+                | jq -r --arg m "$message" '[.[] | select(.meta.cliMessage == $m)][0].status // "PENDING"')
+              case "$status" in
+                # A Serverless service may already be asleep when we look.
+                SUCCESS|SLEEPING) echo "$service deployed ($status)"; break ;;
+                FAILED|CRASHED|REMOVED|SKIPPED)
+                  echo "::error::$service deployment ended as $status."
+                  exit 1 ;;
+              esac
+              sleep 10
+            done
+            if [ "$status" != SUCCESS ] && [ "$status" != SLEEPING ]; then
+              echo "::error::$service deployment did not become healthy within 10 minutes (last status: $status)."
+              exit 1
+            fi
+          done
