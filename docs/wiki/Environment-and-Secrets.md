@@ -32,7 +32,7 @@ Dockerfiles expect the repository root as build context.
 |---------|-------|-------|
 | Deploy | GitHub Actions `railway up` from `main` (no Railway GitHub trigger) | same |
 | Dockerfile path | `apps/api/Dockerfile` | `apps/web/Dockerfile` |
-| Watch paths | `apps/api/**` | `apps/web/**` |
+| Changed paths that deploy (CI `deploy-plan`) | `apps/api/**` | `apps/web/**` |
 | Healthcheck | `/health`, 180 s (models load at startup) | `/`, 60 s |
 | Restart policy | on failure, 3 retries | on failure, 3 retries |
 | Serverless (app sleeping) | on | on |
@@ -84,9 +84,10 @@ These steps are manual and are not automated by CI:
 2. **Branch protection** — apply the `dev` and `main` payloads from the change design.
 3. **Railway** — create the project with one `staging` environment, create the `api` and `web`
    services empty, apply the [service settings](#railway-service-settings), generate both
-   domains, then connect the repository so the first build uses the Dockerfiles. The Railway
-   GitHub app must have access to `montesgp/receipt-risk-detector`: without it Railway builds the
-   public repository once but keeps no branch trigger, so pushes to `main` do not deploy.
+   domains. Do not connect a GitHub source: deploys come from GitHub Actions (ADR 0006). Create a
+   project token for environment `staging` and store it as `RAILWAY_TOKEN` in the GitHub
+   Environment `railway-staging` (branch policy: `main` only), then run the
+   `Deploy demo (Railway)` workflow on `main` for the first build.
 4. **Wiki** — clone `receipt-risk-detector.wiki.git` and push the pages from `docs/wiki/`.
 
 ## Leak response

@@ -66,11 +66,30 @@ jobs:
               api|web) ;;
               *) echo "::error::Unknown service '$service'; expected api or web."; exit 1 ;;
             esac
+            message="main ${GITHUB_SHA::7} via GitHub Actions run ${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
             echo "::group::Deploy $service"
             # Uploads the checked-out repository; the service's Dockerfile path
             # and healthcheck come from its Railway settings. --ci streams the
-            # build and deploy logs and fails the step if either fails.
-            railway up --service "$service" --environment staging --ci \
-              --message "main ${GITHUB_SHA::7} via GitHub Actions"
+            # build logs and fails on a build error, but returns before the
+            # deployment is healthy, so the loop below waits for the outcome.
+            railway up --service "$service" --environment staging --ci --message "$message"
             echo "::endgroup::"
+
+            status=""
+            for _ in $(seq 1 60); do
+              status=$(railway deployment list --service "$service" --environment staging --limit 10 --json \
+                | jq -r --arg m "$message" '[.[] | select(.meta.cliMessage == $m)][0].status // "PENDING"')
+              case "$status" in
+                # A Serverless service may already be asleep when we look.
+                SUCCESS|SLEEPING) echo "$service deployed ($status)"; break ;;
+                FAILED|CRASHED|REMOVED|SKIPPED)
+                  echo "::error::$service deployment ended as $status."
+                  exit 1 ;;
+              esac
+              sleep 10
+            done
+            if [ "$status" != SUCCESS ] && [ "$status" != SLEEPING ]; then
+              echo "::error::$service deployment did not become healthy within 10 minutes (last status: $status)."
+              exit 1
+            fi
           done

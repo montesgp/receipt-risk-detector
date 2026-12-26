@@ -152,12 +152,15 @@ jobs:
 
   # Public demo deploy (docs/adr/0006-deploy-the-demo-from-github-actions.md):
   # only on a push to main, only after every CI job passed, and only for the
-  # services whose files changed in the push.
+  # services whose files changed since the last successful main run.
   deploy-plan:
     name: Plan demo deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [api, web, web-e2e]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       services: ${{ steps.plan.outputs.services }}
     steps:
@@ -169,12 +172,21 @@ jobs:
         id: plan
         env:
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$BEFORE" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+          # Compare against the last main commit whose CI run (deploy included)
+          # succeeded, so changes from a failed or superseded run are not lost.
+          # Fall back to the push's previous head.
+          base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow CI --branch main --event push             --status success --limit 1 --json headSha --jq '.[0].headSha // empty' 2>/dev/null || true)
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          fi
+          echo "Base commit: ${base:-none}"
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
             # New branch, force push or unknown base: deploy everything.
             services="api web"
           else
-            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            changed=$(git diff --name-only "$base" "$GITHUB_SHA")
             services=""
             if grep -q '^apps/api/' <<<"$changed"; then services="api"; fi
             if grep -q '^apps/web/' <<<"$changed"; then services="${services:+$services }web"; fi

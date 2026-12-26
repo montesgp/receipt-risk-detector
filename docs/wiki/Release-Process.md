@@ -11,8 +11,9 @@ A release is a promotion of `dev` to `main`. `main` is always deployable.
 3. **Wait for checks.** `Check Source Branch` confirms the PR really comes from `dev`;
    `API Lint and Test` must be green. `main` requires linear history, so merge by squash or rebase.
 4. **Merge.** The `CI` run on `main` deploys the public demo (Railway environment `staging`) after
-   every CI job passes, and only for the services whose files changed (`apps/api/**`, `apps/web/**`).
-   Watch the `Deploy demo` job; to deploy by hand, run the `Deploy demo (Railway)` workflow from the
+   every CI job passes, and only for the services whose files changed since the last successful
+   `main` run (`apps/api/**`, `apps/web/**`). The `Deploy demo` job fails if a build fails or the
+   deployment does not become healthy; to deploy by hand, run the `Deploy demo (Railway)` workflow from the
    Actions tab with branch `main`
    ([ADR 0006](https://github.com/montesgp/receipt-risk-detector/blob/main/docs/adr/0006-deploy-the-demo-from-github-actions.md)).
 5. **Tag.** `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.

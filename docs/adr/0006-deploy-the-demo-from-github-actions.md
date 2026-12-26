@@ -19,10 +19,11 @@ merge to `main` needed a manual deploy.
 
 - **Deploy from GitHub Actions.**
   - On a push to `main`, the `CI` workflow runs two extra jobs after `api`, `web` and `web-e2e` pass:
-    `deploy-plan` selects the services whose files changed (`apps/api/**`, `apps/web/**`), and
+    `deploy-plan` selects the services whose files changed (`apps/api/**`, `apps/web/**`) since the
+    last `main` commit whose CI run succeeded, so a failed or superseded run loses nothing, and
     `deploy` calls `.github/workflows/deploy-railway.yml`.
   - That workflow runs `railway up --service <name> --environment staging --ci` for each selected
-    service. It can also be run by hand, always against `main`.
+    service, then waits until Railway reports the deployment healthy or failed. It can also be run by hand, always against `main`.
 - **Use a project token.** Railway authenticates the workflow with a project token scoped to project
   `receipt-risk-detector` and environment `staging`. It cannot reach other projects or environments,
   and it does not depend on who belongs to the workspace or on any linked GitHub account.
