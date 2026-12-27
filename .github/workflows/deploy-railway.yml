@@ -30,6 +30,8 @@ jobs:
   deploy:
     name: Deploy to Railway staging
     runs-on: ubuntu-latest
+    # Two builds plus healthchecks fit well within this; it stops a hung CLI.
+    timeout-minutes: 45
     # The environment holds RAILWAY_TOKEN and only admits the `main` branch.
     environment: railway-staging
     concurrency:
@@ -67,29 +69,37 @@ jobs:
               *) echo "::error::Unknown service '$service'; expected api or web."; exit 1 ;;
             esac
             message="main ${GITHUB_SHA::7} via GitHub Actions run ${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
-            echo "::group::Deploy $service"
             # Uploads the checked-out repository; the service's Dockerfile path
-            # and healthcheck come from its Railway settings. --ci streams the
-            # build logs and fails on a build error, but returns before the
-            # deployment is healthy, so the loop below waits for the outcome.
-            railway up --service "$service" --environment staging --ci --message "$message"
-            echo "::endgroup::"
+            # and healthcheck come from its Railway settings. --detach returns
+            # once the upload is accepted: `--ci` never exits when Railway skips
+            # the deployment, so the loop below waits for the outcome instead.
+            railway up --service "$service" --environment staging --detach --message "$message"
 
             status=""
-            for _ in $(seq 1 60); do
-              status=$(railway deployment list --service "$service" --environment staging --limit 10 --json \
-                | jq -r --arg m "$message" '[.[] | select(.meta.cliMessage == $m)][0].status // "PENDING"')
+            deployment=""
+            for _ in $(seq 1 120); do
+              current=$(railway deployment list --service "$service" --environment staging --limit 10 --json \
+                | jq -c --arg m "$message" '[.[] | select(.meta.cliMessage == $m)][0] // {}')
+              status=$(jq -r '.status // "PENDING"' <<<"$current")
+              deployment=$(jq -r '.id // empty' <<<"$current")
               case "$status" in
                 # A Serverless service may already be asleep when we look.
                 SUCCESS|SLEEPING) echo "$service deployed ($status)"; break ;;
-                FAILED|CRASHED|REMOVED|SKIPPED)
-                  echo "::error::$service deployment ended as $status."
-                  exit 1 ;;
+                FAILED|CRASHED|REMOVED|SKIPPED) break ;;
               esac
               sleep 10
             done
             if [ "$status" != SUCCESS ] && [ "$status" != SLEEPING ]; then
-              echo "::error::$service deployment did not become healthy within 10 minutes (last status: $status)."
+              if [ -n "$deployment" ]; then
+                echo "::group::$service build log (last 150 lines)"
+                railway logs --build "$deployment" --lines 150 || true
+                echo "::endgroup::"
+              fi
+              if [ "$status" = SKIPPED ]; then
+                echo "::error::Railway skipped the $service deployment. Its watch paths must be empty (docs/wiki/Environment-and-Secrets.md)."
+              else
+                echo "::error::$service deployment did not become healthy within 20 minutes (last status: $status)."
+              fi
               exit 1
             fi
           done
