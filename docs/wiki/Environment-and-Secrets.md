@@ -33,6 +33,7 @@ Dockerfiles expect the repository root as build context.
 | Deploy | GitHub Actions `railway up` from `main` (no Railway GitHub trigger) | same |
 | Dockerfile path | `apps/api/Dockerfile` | `apps/web/Dockerfile` |
 | Changed paths that deploy (CI `deploy-plan`) | `apps/api/**` | `apps/web/**` |
+| Railway watch paths | empty: Railway would mark CLI uploads `SKIPPED` | empty |
 | Healthcheck | `/health`, 180 s (models load at startup) | `/`, 60 s |
 | Restart policy | on failure, 3 retries | on failure, 3 retries |
 | Serverless (app sleeping) | on | on |
