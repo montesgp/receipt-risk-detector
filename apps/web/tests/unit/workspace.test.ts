@@ -182,3 +182,48 @@ describe('AnalysisWorkspace cold start', () => {
     expect(workspace.waking).toBe(false);
   });
 });
+
+describe('AnalysisWorkspace slow analysis', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const body = { analysis_id: 'sha256:abc', classification: 'LOW_RISK', risk_score: 10 };
+
+  it('shows the waking note when the analysis takes longer than the slow threshold', async () => {
+    // A sleeping API behind an edge that holds the request: no failure, just a long wait.
+    let release: (value: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          })
+      )
+    );
+
+    const workspace = new AnalysisWorkspace({ slowAnalysisMs: 5 });
+    workspace.selectFile(makeFile());
+    const pending = workspace.analyze();
+
+    await vi.waitFor(() => expect(workspace.waking).toBe(true));
+    release(jsonResponse(200, body));
+    await pending;
+
+    expect(workspace.status).toBe('result');
+    expect(workspace.waking).toBe(false);
+  });
+
+  it('never shows the waking note for a fast analysis', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, body)));
+
+    const workspace = new AnalysisWorkspace({ slowAnalysisMs: 1_000 });
+    workspace.selectFile(makeFile());
+    await workspace.analyze();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(workspace.status).toBe('result');
+    expect(workspace.waking).toBe(false);
+  });
+});

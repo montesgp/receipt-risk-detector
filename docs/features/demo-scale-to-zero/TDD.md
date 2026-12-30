@@ -7,6 +7,7 @@
 | A sleeping API is woken and the receipt is analyzed | `tests/unit/client.test.ts` › "wakes a sleeping API and resubmits the receipt once"; "treats a readable 502 or 503 edge response as a cold start"; `tests/unit/workspace.test.ts` › "shows the waking state while the API wakes up, then the result"; `tests/e2e/upload-to-result.spec.ts` › "a sleeping API is woken up and the receipt is analyzed once it answers" |
 | An unreachable API still shows the connectivity state at once | `client.test.ts` › "reports a network failure without waiting when the host does not answer at all"; e2e › "a connectivity failure renders a distinct service-unavailable state, never a result" (now also aborts `/health`) |
 | An API that never wakes ends in the connectivity state | `client.test.ts` › "reports a network failure when the API does not wake before the deadline" |
+| A slow analysis explains a possible cold start | `workspace.test.ts` › "shows the waking note when the analysis takes longer than the slow threshold"; "never shows the waking note for a fast analysis" |
 | Waking note is announced and absent otherwise | `tests/unit/ProcessingStages.test.ts` › "announces that the sleeping service is waking up"; "does not mention waking up during a normal analysis" |
 
 ## Existing behavior kept

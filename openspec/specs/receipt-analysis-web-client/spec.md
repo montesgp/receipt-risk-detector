@@ -109,6 +109,11 @@ The public demo API sleeps when idle (docs/adr/0005-serverless-sleep-for-the-pub
 - WHEN the client handles the failure
 - THEN it shows the processing state with a note that the service is waking up, polls `GET /health` until it answers `200` or 120 seconds pass, and resubmits the same file exactly once after `200`
 
+#### Scenario: A slow analysis explains a possible cold start
+- GIVEN the analysis request has not answered after 5 seconds (the hosting edge holds requests while a sleeping API starts)
+- WHEN the client is still waiting
+- THEN it shows the same waking-up note in the processing state until the response arrives
+
 #### Scenario: An unreachable API still shows the connectivity state at once
 - GIVEN the analysis request fails with a network error
 - AND the opaque `GET /health` request also fails
