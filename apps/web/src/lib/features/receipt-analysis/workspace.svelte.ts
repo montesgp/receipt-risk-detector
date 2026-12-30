@@ -9,6 +9,9 @@ import { analyzeReceipt, validateFileForUpload, type AnalyzeOptions } from '../.
 import type { AnalyzeFailure } from '../../api/errors';
 import type { AnalyzeResponse } from '../../api/types';
 
+/** Normal analyses answer in a few seconds; longer usually means a cold start. */
+const DEFAULT_SLOW_ANALYSIS_MS = 5_000;
+
 export type WorkspaceStatus = 'idle' | 'selected' | 'uploading' | 'result' | 'error';
 
 export type WorkspaceErrorVariant =
@@ -29,9 +32,17 @@ export class AnalysisWorkspace {
   canAnalyze = $derived(this.status === 'selected' && this.file !== null);
 
   private readonly wakeOptions: Pick<AnalyzeOptions, 'wakeTimeoutMs' | 'wakePollIntervalMs'>;
+  private readonly slowAnalysisMs: number;
 
-  constructor(wakeOptions: Pick<AnalyzeOptions, 'wakeTimeoutMs' | 'wakePollIntervalMs'> = {}) {
+  constructor(
+    options: Pick<AnalyzeOptions, 'wakeTimeoutMs' | 'wakePollIntervalMs'> & {
+      /** After this long without an answer, explain that the API may be waking up. */
+      slowAnalysisMs?: number;
+    } = {}
+  ) {
+    const { slowAnalysisMs = DEFAULT_SLOW_ANALYSIS_MS, ...wakeOptions } = options;
     this.wakeOptions = wakeOptions;
+    this.slowAnalysisMs = slowAnalysisMs;
   }
 
   /**
@@ -66,6 +77,11 @@ export class AnalysisWorkspace {
     this.status = 'uploading';
     this.error = null;
 
+    // A sleeping API usually does not fail: its hosting edge holds the request
+    // while it starts (docs/adr/0005), so a long wait gets the same note.
+    const slowTimer = setTimeout(() => {
+      this.waking = true;
+    }, this.slowAnalysisMs);
     let outcome;
     try {
       outcome = await analyzeReceipt(file, {
@@ -75,6 +91,7 @@ export class AnalysisWorkspace {
         }
       });
     } finally {
+      clearTimeout(slowTimer);
       this.waking = false;
     }
 

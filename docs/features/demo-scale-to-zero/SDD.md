@@ -23,6 +23,16 @@ Decision record: [ADR 0005](../../adr/0005-serverless-sleep-for-the-public-demo.
 4. On `200` it resubmits the file once and returns that result. If the deadline passes, it returns
    the original network failure with the file preserved.
 
+## Slow analysis and the public link
+
+- Railway's edge usually holds the first request while a sleeping service starts, so a cold
+  analysis does not fail; it is slow. The workspace therefore also shows the waking note when an
+  analysis has not answered after 5 s (`slowAnalysisMs`).
+- The published link (GitHub Pages, branch `gh-pages`) is a warm-up page: it wakes `web` and
+  `api` together, explains the wait in Spanish or English after 0.7 s, and opens the demo as soon
+  as `web` answers. A warm demo opens at once. Visitors who open the Railway URL directly still
+  see the browser's own loading state while `web` starts.
+
 ## Alternatives considered
 
 - **Wake on page load or file selection.** Rejected: every crawler or passing visit would wake the
