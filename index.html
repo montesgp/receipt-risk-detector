@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
-<!-- Stable public link for the Receipt Risk Detector demo. When the demo moves,
-     change DEMO_URL here (meta refresh, script and fallback link); nothing else. -->
-<meta http-equiv="refresh" content="0; url=https://web-staging-e39be7ea.up.railway.app/">
+<!-- Stable public link for the Receipt Risk Detector demo. When the demo moves, change
+     DEMO_URL and API_HEALTH_URL in the script and the two fallback links; nothing else.
+     The demo sleeps when idle (docs/adr/0005 on main): this page wakes it and explains the
+     wait, then opens it as soon as it answers. -->
+<noscript><meta http-equiv="refresh" content="0; url=https://web-staging-e39be7ea.up.railway.app/"></noscript>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Receipt Risk Detector — live demo</title>
 <meta name="description" content="Risk signals for bank transfer receipts, not verdicts. Free and open source.">
@@ -18,14 +20,78 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://montesgp.github.io/receipt-risk-detector/og.png">
-<style>body{background:#0d0d0d;color:#f3f3f1;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0}a{color:#d6aa43}</style>
-<script>
-  var DEMO_URL = "https://web-staging-e39be7ea.up.railway.app/";
-  location.replace(DEMO_URL + location.search + location.hash);
-</script>
+<style>
+  :root { color-scheme: dark; }
+  body { background: #0d0d0d; color: #f3f3f1; font-family: system-ui, sans-serif; margin: 0;
+         min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; box-sizing: border-box; }
+  a { color: #d6aa43; }
+  main { max-width: 34rem; width: 100%; }
+  h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 1rem; }
+  p { line-height: 1.55; margin: 0 0 0.75rem; color: #d9d9d4; }
+  .muted { color: #a1a19a; font-size: 0.9rem; }
+  .bar { height: 4px; border-radius: 4px; margin: 1.25rem 0; background-size: 200% 100%;
+         background-image: linear-gradient(90deg, #2a2a28, #d6aa43, #2a2a28);
+         animation: sweep 1.4s linear infinite; }
+  @keyframes sweep { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .bar { animation: none; background: #d6aa43; } }
+  /* The explanation appears only when the demo takes a moment to answer; a warm demo opens at once. */
+  .waking-only { display: none; }
+  .waking .waking-only { display: block; }
+  .waking .opening { display: none; }
+  #fallback { display: none; }
+</style>
 </head>
 <body>
-<p>Opening the <a href="https://web-staging-e39be7ea.up.railway.app/">Receipt Risk Detector demo</a>…
-Source: <a href="https://github.com/montesgp/receipt-risk-detector">github.com/montesgp/receipt-risk-detector</a></p>
+<main role="status" aria-live="polite">
+  <p class="opening"><a id="link-quick" href="https://web-staging-e39be7ea.up.railway.app/">Receipt Risk Detector</a></p>
+  <div class="waking-only">
+    <h1 id="title">Encendiendo la demo…</h1>
+    <p id="why">Para no gastar recursos, esta demo se apaga cuando nadie la usa. La primera visita la enciende y puede tardar entre 20 y 40 segundos.</p>
+    <p id="next">Después responde al instante. Te llevamos a la demo en cuanto esté lista.</p>
+    <div class="bar" aria-hidden="true"></div>
+    <p class="muted"><span id="elapsed-label">Esperando</span>: <span id="elapsed">0</span> s</p>
+    <p id="fallback" class="muted"><span id="fallback-text">¿Tarda demasiado?</span>
+      <a id="link-now" href="https://web-staging-e39be7ea.up.railway.app/">Abrir la demo ahora</a></p>
+  </div>
+</main>
+<script>
+  var DEMO_URL = "https://web-staging-e39be7ea.up.railway.app/";
+  var API_HEALTH_URL = "https://api-staging-f54cb342.up.railway.app/health";
+  var target = DEMO_URL + location.search + location.hash;
+  var started = Date.now();
+
+  var en = !/^es\b/i.test(navigator.language || "");
+  if (en) {
+    document.documentElement.lang = "en";
+    document.getElementById("title").textContent = "Starting the demo…";
+    document.getElementById("why").textContent = "To save resources, this demo shuts down when nobody is using it. The first visit starts it and can take 20 to 40 seconds.";
+    document.getElementById("next").textContent = "After that it responds instantly. You will be taken to the demo as soon as it is ready.";
+    document.getElementById("elapsed-label").textContent = "Waiting";
+    document.getElementById("fallback-text").textContent = "Taking too long?";
+    document.getElementById("link-now").textContent = "Open the demo now";
+  }
+  document.getElementById("link-quick").href = target;
+  document.getElementById("link-now").href = target;
+
+  setTimeout(function () { document.documentElement.className = "waking"; }, 700);
+  setInterval(function () {
+    var seconds = Math.round((Date.now() - started) / 1000);
+    document.getElementById("elapsed").textContent = seconds;
+    if (seconds >= 60) document.getElementById("fallback").style.display = "block";
+  }, 1000);
+
+  // Wake the analysis API at the same time, so the first analysis does not wait again.
+  fetch(API_HEALTH_URL, { mode: "no-cors", cache: "no-store" }).catch(function () {});
+
+  // An opaque request resolves once the demo answers (its edge holds it while it starts).
+  function wakeDemo() {
+    fetch(DEMO_URL, { mode: "no-cors", cache: "no-store" })
+      .then(function () { location.replace(target); })
+      .catch(function () {
+        if (Date.now() - started < 120000) setTimeout(wakeDemo, 2000);
+      });
+  }
+  wakeDemo();
+</script>
 </body>
 </html>
